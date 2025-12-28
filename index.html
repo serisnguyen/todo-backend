@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>Todo app của tôi</h1>
+    <input type ="text" id="viecCanLam" placeholder="Nhập việc cần làm">
+    <button onclick="themViec()">Lưu ngay</button>
+    <ul id="danhSach"></ul>
+
+    <script>
+        function themViec(){
+            let oNhap = document.getElementById("viecCanLam");
+            let noiDung = oNhap.value;
+            if(noiDung ==""){
+                alert("Bạn chưa nhập. Nhập đi!");
+                return;
+            }
+
+            let dongMoi = document.createElement("li");
+            dongMoi.innerText = noiDung;
+            let danhSach = document.getElementById("danhSach");
+            danhSach.appendChild(dongMoi);
+            oNhap.value = "";
+        }
+    </script>
+</body>
+</html>

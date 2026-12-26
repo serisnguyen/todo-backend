@@ -1,31 +1,55 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    <h1>Todo app của tôi</h1>
-    <input type ="text" id="viecCanLam" placeholder="Nhập việc cần làm">
-    <button onclick="themViec()">Lưu ngay</button>
-    <ul id="danhSach"></ul>
-
-    <script>
-        function themViec(){
-            let oNhap = document.getElementById("viecCanLam");
-            let noiDung = oNhap.value;
-            if(noiDung ==""){
-                alert("Bạn chưa nhập. Nhập đi!");
-                return;
-            }
-
-            let dongMoi = document.createElement("li");
-            dongMoi.innerText = noiDung;
-            let danhSach = document.getElementById("danhSach");
-            danhSach.appendChild(dongMoi);
-            oNhap.value = "";
-        }
-    </script>
-</body>
-</html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo · REST API demo</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#1d2433;background:#f1f4f7;font-size:16px}
+*{box-sizing:border-box}body{margin:0;padding:clamp(20px,5vw,64px) 18px}main{max-width:720px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:24px}h1{font-size:clamp(2rem,5vw,2.65rem);letter-spacing:-.05em;margin:0 0 6px}p{margin:0;color:#64748b;line-height:1.5}.status{background:#e5eefb;color:#23518a;border-radius:30px;padding:6px 12px;font-size:.75rem;font-weight:700;white-space:nowrap}
+section{background:white;padding:24px;border-radius:18px;box-shadow:0 8px 36px #1d24330c;border:1px solid #e0e7ef}form{display:flex;gap:10px;margin-bottom:18px}input[type=text]{flex:1;min-width:0;font:inherit;padding:12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}button{font:inherit;font-weight:600;cursor:pointer;border:0;background:#2353a0;color:white;padding:11px 16px;border-radius:9px}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #99c8ff;outline-offset:2px}
+#summary{font-size:.875rem;color:#64748b;border-bottom:1px solid #e5eaf0;padding:0 0 12px}ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #e5eaf0}li:last-child{border-bottom:0}input[type=checkbox]{width:19px;height:19px;accent-color:#2353a0;flex-shrink:0}.task{flex:1;overflow-wrap:anywhere}.done{text-decoration:line-through;color:#64748b}.secondary{background:#eef2f7;color:#34445b;padding:7px 11px;font-size:.8rem}.delete{background:#fff0ef;color:#a52f2e;padding:7px 11px;font-size:.8rem}.empty{padding:26px 0;text-align:center;color:#64748b}.error{color:#a52f2e;margin:0 0 12px;font-size:.875rem}.footer{font-size:.8rem;margin-top:18px;color:#64748b}code{font-size:.8rem}button,input{touch-action:manipulation}@media(max-width:450px){section{padding:16px}header{flex-direction:column}.secondary,.delete{padding:8px}form{gap:8px}li{gap:7px}}
+</style></head>
+<body><main>
+<header><div><h1>Todo list</h1><p>A small REST API backed by a local JSON file.</p></div><span class="status" id="connection">Connecting</span></header>
+<section aria-label="Tasks">
+<form id="form"><input id="title" aria-label="New task" placeholder="What needs to be done?" maxlength="200" required><button id="add" type="submit">Add task</button></form>
+<p id="error" class="error" role="alert" hidden></p><div id="summary" aria-live="polite">Loading tasks…</div><ul id="list"></ul><p id="empty" class="empty" hidden>No tasks yet. Add one to get started.</p>
+</section><p class="footer">Local learning project · <code>GET /api/v1/todos</code></p>
+</main>
+<script>
+const form = document.querySelector('#form'), title = document.querySelector('#title'), list = document.querySelector('#list'), error = document.querySelector('#error'), summary = document.querySelector('#summary'), empty = document.querySelector('#empty'), connection = document.querySelector('#connection');
+let tasks = [], busy = false;
+async function api(path = '', method = 'GET', body) {
+  const r = await fetch('/api/v1/todos' + path, {method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message || 'Request failed');
+  return data;
+}
+function render() {
+  list.replaceChildren();
+  summary.textContent = tasks.length + ' tasks · ' + tasks.filter(t => t.completed).length + ' completed';
+  empty.hidden = tasks.length !== 0;
+  for (const task of tasks) {
+    const row = document.createElement('li'), check = document.createElement('input'), label = document.createElement('span'), edit = document.createElement('button'), del = document.createElement('button');
+    check.type = 'checkbox'; check.checked = task.completed; check.setAttribute('aria-label', 'Mark ' + task.title + ' completed'); check.disabled = busy;
+    label.textContent = task.title; label.className = 'task' + (task.completed ? ' done' : '');
+    edit.type = del.type = 'button'; edit.textContent = 'Edit'; del.textContent = 'Delete'; edit.className='secondary'; del.className='delete'; edit.disabled = del.disabled = busy;
+    check.addEventListener('change', () => run(() => api('/' + encodeURIComponent(task.id), 'PUT', {completed: check.checked})));
+    edit.addEventListener('click', () => {const name = prompt('Edit task', task.title); if (name !== null) run(() => api('/' + encodeURIComponent(task.id), 'PUT', {title:name}));});
+    del.addEventListener('click', () => run(() => api('/' + encodeURIComponent(task.id), 'DELETE')));
+    row.append(check,label,edit,del); list.append(row);
+  }
+}
+async function load() {tasks = await api(); connection.textContent='API connected'; render();}
+async function run(action) {
+  if(busy)return; busy=true; document.querySelector('#add').disabled=true; error.hidden=true;
+  try { await action(); await load(); }
+  catch(e) { error.textContent=e.message; error.hidden=false; }
+  finally {busy=false; document.querySelector('#add').disabled=false; render();}
+}
+form.addEventListener('submit', e => {e.preventDefault(); const value=title.value.trim(); if(!value)return; run(async()=>{await api('', 'POST', {title:value});title.value='';});});
+load().catch(e=>{connection.textContent='API unavailable';error.textContent=e.message;error.hidden=false;summary.textContent='Unable to load tasks';});
+</script>
+</body></html>
